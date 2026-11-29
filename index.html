@@ -1,122 +1,239 @@
-<!DOCTYPE HTML>
+<!doctype html>
 <html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="same-origin" />
+    <title>TweetHistory</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+      integrity="sha256-nKrJd6CvDCIpq9OX7uM0WJnEAg2ioaC3EcHMVD/jcZ0="
+      crossorigin="anonymous"
+    />
+    <link rel="stylesheet" href="./assets/style.css" />
+  </head>
 
-<head>
-  <title>TweetHistory</title>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-  <link type="text/css" rel="stylesheet" href="https://unpkg.com/bootstrap@4.3.1/dist/css/bootstrap.min.css" />
-  <link type="text/css" rel="stylesheet" href="https://unpkg.com/bootstrap-vue@2.1.0/dist/bootstrap-vue.min.css" />
-  <link type="text/css" rel="stylesheet" href="./assets/style.css">
-</head>
+  <body>
+    <div id="app" v-cloak>
+      <nav class="navbar sticky-top bg-body-tertiary border-bottom">
+        <div class="container">
+          <a
+            class="navbar-brand"
+            :href="hrefFor({})"
+            @click.exact.prevent="navigate({})"
+            >My Tweets</a
+          >
+          <div class="navbar-text">
+            <p class="count">
+              <span>{{ heldCount }}</span>
+              <span>/</span>
+              <span>{{ totalCount }}</span>
+            </p>
+            <div class="tooltip bs-tooltip-bottom" role="tooltip">
+              <div class="tooltip-arrow"></div>
+              <div class="tooltip-inner">{{ procTimeText }}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn btn-link text-decoration-none p-0"
+            @click="openSearch"
+          >
+            Search
+          </button>
+        </div>
+      </nav>
 
-<body>
-  <div id="tweetHistory" v-cloak>
-    <b-navbar fixed="top" variant="light" toggleable="">
-      <b-container>
-        <b-navbar-brand :to="{path: '/'}">My Tweets</b-navbar-brand>
-        <b-navbar-nav v-b-tooltip.hover :title="msProcTime">
-          <b-nav-text>{{ holdTweetCount }}/{{ allTweetCount }}</b-nav-text>
-        </b-navbar-nav>
-        <b-navbar-nav>
-          <b-nav-item class="searchLink" v-b-modal.searchmodal>Search</b-nav-item>
-        </b-navbar-nav>
-      </b-container>
-    </b-navbar>
+      <main class="container">
+        <div class="tweet-list">
+          <article
+            v-for="t in tweets"
+            :key="t.id_str"
+            class="tweet-item"
+            tabindex="0"
+            @click="openTweet(t)"
+            @keydown.enter.self="openTweet(t)"
+            @keydown.space.self.prevent="openTweet(t)"
+          >
+            <p class="tweet-text">{{ t.listText }}</p>
 
-    <b-container>
-      <div v-for="tweet in tweets" :key="tweet.id" class="item">
+            <div v-if="t.media.length" class="tweet-media">
+              <div v-for="m in t.media" :key="m.id_str">
+                <template v-if="m.is_photo">
+                  <a
+                    :href="`${m.media_url_https}?name=orig`"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    @click.stop
+                  >
+                    <img
+                      :src="`${m.media_url_https}?name=thumb`"
+                      class="img-thumbnail media-image"
+                      alt=""
+                      loading="lazy"
+                    />
+                  </a>
+                </template>
 
-        <div class="tweetItem mouseOver" @click="openTweetModal(tweet)">
-          <p>{{ getFullText(tweet, true) }}</p>
+                <template v-else-if="m.is_video || m.is_gif">
+                  <video
+                    class="media-video"
+                    controls
+                    playsinline
+                    preload="none"
+                    loading="lazy"
+                    :loop="m.is_gif"
+                    :poster="m.media_url_https"
+                    :style="{ aspectRatio: m.video_info.aspect_ratio }"
+                    @click.stop
+                  >
+                    <source
+                      v-for="v in m.video_info.variants"
+                      :key="v.url"
+                      :src="v.url"
+                      :type="v.content_type"
+                    />
+                  </video>
+                </template>
+              </div>
+            </div>
 
-          <b-row v-if="hasPhoto(tweet)" class="medias">
-            <b-col v-for="media in tweet.extended_entities.media" :key="media.id">
-              <b-link :href="media.media_url_https" target="_blank">
-                <b-img :src="`${media.media_url_https}:thumb`" thumbnail fluid @click="clickMedia()"></b-img>
-              </b-link>
-            </b-col>
-          </b-row>
-
-          <b-row v-if="hasVideo(tweet)" class="medias">
-            <b-col>
-              <b-embed type="video" :aspect="getVideoAspect(tweet)" :src="getHiBitrateVideoUrl(tweet)"
-                :poster="tweet.extended_entities.media[0].media_url_https" allowfullscreen controls preload="none"
-                @click="clickMedia()">
-              </b-embed>
-            </b-col>
-          </b-row>
-
-          <p class="tweetDate">{{ getDateTime(tweet) }}</p>
+            <p class="tweet-date">
+              <time :datetime="t.isoDate">{{ t.dateText }}</time>
+            </p>
+          </article>
         </div>
 
-        <hr>
-      </div>
-
-      <infinite-loading @infinite="infiniteHandler" ref="infiniteLoading"></infinite-loading>
-    </b-container>
-
-    <b-modal id="searchmodal" title="Search" ok-only ok-title="Search" ok-variant="info" @ok="search()"
-      @shown="$refs.inputQuery.focus()">
-      <b-input-group>
-        <b-form-input placeholder="Search Text" v-model="searchModal.query" ref="inputQuery"></b-form-input>
-      </b-input-group>
-      <b-input-group class="mt-4">
-        <b-input-group prepend="Since">
-          <b-form-input placeholder="yyyy-mm-dd [hh-mm-ss]" v-model="searchModal.since"></b-form-input>
-        </b-input-group>
-        <b-input-group class="mt-3" prepend="Until">
-          <b-form-input placeholder="yyyy-mm-dd [hh-mm-ss]" v-model="searchModal.until"></b-form-input>
-        </b-input-group>
-      </b-input-group>
-      <b-form-group class="mt-5" label="前後のツイートを表示" label-for="targetId">
-        <b-input-group id="targetId" prepend="status id">
-          <b-form-input type="number" v-model="searchModal.targetId"></b-form-input>
-        </b-input-group>
-      </b-form-group>
-    </b-modal>
-
-    <b-modal ref="tweetModal" centered hide-header hide-footer>
-      <div v-if="selectedTweet !== undefined">
-        <div class="tweet">
-          <p>{{ getFullText(selectedTweet, false) }}</p>
-          <p class="via text-right">
-            <span class="mr-2">via {{ getVia(selectedTweet) }}</span>{{ getDateTime(selectedTweet) }}</p>
+        <div ref="sentinel" class="text-center text-secondary py-3">
+          <div
+            v-if="loading"
+            class="spinner-border spinner-border-sm"
+            role="status"
+          ></div>
+          <div
+            v-if="error"
+            class="d-flex gap-2 justify-content-center align-items-center"
+          >
+            <div>読み込みに失敗しました</div>
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-secondary"
+              @click="retry"
+            >
+              再試行
+            </button>
+          </div>
+          <div v-if="notFound">ツイートが見つかりません</div>
         </div>
+      </main>
 
-        <div class="tweetOption mouseOver linkbox" @click="closeTweetModal()">
-          <b-link :href="`https://twitter.com/status/status/${selectedTweet.id}`" target="_blank"></b-link>
-          Open Tweet
-        </div>
-        <div class="tweetOption mouseOver linkbox" @click="closeTweetModal()">
-          <b-link :to="{path: '/', query: {targetId: selectedTweet.id}}"></b-link>
-          前後のツイートを表示
-        </div>
+      <dialog
+        ref="searchDialog"
+        class="app-dialog search-dialog"
+        @click="onBackdrop"
+      >
+        <form class="inner" @submit.prevent="search">
+          <h2 class="h5">Search</h2>
+          <input
+            type="text"
+            class="form-control mt-3"
+            placeholder="Search Text"
+            enterkeyhint="search"
+            autofocus
+            v-model.trim="form.query"
+          />
+          <div class="input-group mt-3">
+            <span class="input-group-text">Since</span>
+            <input
+              type="text"
+              class="form-control"
+              placeholder="yyyy-mm-dd [hh-mm-ss]"
+              v-model.trim="form.since"
+            />
+          </div>
+          <div class="input-group mt-2">
+            <span class="input-group-text">Until</span>
+            <input
+              type="text"
+              class="form-control"
+              placeholder="yyyy-mm-dd [hh-mm-ss]"
+              v-model.trim="form.until"
+            />
+          </div>
+          <div class="mt-4">
+            <label class="form-label" for="targetId"
+              >前後のツイートを表示</label
+            >
+            <div class="input-group">
+              <span class="input-group-text">Status id</span>
+              <input
+                id="targetId"
+                type="text"
+                inputmode="numeric"
+                pattern="\d*"
+                class="form-control"
+                v-model.trim="form.targetId"
+              />
+            </div>
+          </div>
+          <div class="text-end mt-3">
+            <button type="submit" class="btn btn-primary">Search</button>
+          </div>
+        </form>
+      </dialog>
 
-        <div v-if="hasUserMention(selectedTweet)">
-          <div v-for="mention in selectedTweet.entities.user_mentions" @click="closeTweetModal()"
-            class="tweetOption mouseOver linkbox overflow-auto">
-            <b-link :href="`https://twitter.com/${mention.screen_name}`" target="_blank"></b-link>
-            @{{ mention.screen_name }}
+      <dialog ref="tweetDialog" class="app-dialog" @click="onBackdrop">
+        <div v-if="selected" class="inner" tabindex="-1" autofocus>
+          <div class="tweet-item">
+            <p class="tweet-text">{{ selected.detailText }}</p>
+            <p class="tweet-date">
+              <span>via {{ selected.via }}</span>
+              <time :datetime="selected.isoDate">{{ selected.dateText }}</time>
+            </p>
+          </div>
+
+          <div class="link-list">
+            <a
+              :href="`https://twitter.com/status/status/${selected.id_str}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click="closeTweet"
+              >Open Tweet</a
+            >
+            <a
+              :href="hrefFor({ targetId: selected.id_str })"
+              @click.exact.prevent="navigate({ targetId: selected.id_str })"
+              >前後のツイートを表示</a
+            >
+            <a
+              v-for="m in selected.mentions"
+              :key="m.id_str"
+              :href="`https://twitter.com/${m.screen_name}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click="closeTweet"
+              >@{{ m.screen_name }}</a
+            >
+            <a
+              v-for="u in selected.urls"
+              :key="u.url"
+              :href="u.expanded_url"
+              target="_blank"
+              rel="noopener noreferrer"
+              @click="closeTweet"
+              >{{ u.expanded_url }}</a
+            >
           </div>
         </div>
+      </dialog>
+    </div>
 
-        <div v-if="hasUrl(selectedTweet)">
-          <div v-for="url in selectedTweet.entities.urls" @click="closeTweetModal()"
-            class="tweetOption mouseOver linkbox overflow-auto">
-            <b-link :href="url.expanded_url" target="_blank"></b-link>
-            {{ url.expanded_url }}
-          </div>
-        </div>
-      </div>
-    </b-modal>
-  </div>
-
-  <script src="https://unpkg.com/vue@2.6.10/dist/vue.min.js"></script>
-  <script src="https://unpkg.com/bootstrap-vue@2.1.0/dist/bootstrap-vue.min.js"></script>
-  <script src="https://unpkg.com/vue-router@3.1.3/dist/vue-router.min.js"></script>
-  <script src="https://unpkg.com/vue-infinite-loading@2.4.4/dist/vue-infinite-loading.js"></script>
-  <script src="./assets/index.js"></script>
-</body>
-
+    <script
+      src="https://cdn.jsdelivr.net/npm/vue@3.5.46/dist/vue.global.prod.js"
+      integrity="sha256-wuS4iOy7EseyT9Xov2VIPOqrc8N7eUAveWgCOXftPoE="
+      crossorigin="anonymous"
+    ></script>
+    <script src="./assets/main.js"></script>
+  </body>
 </html>

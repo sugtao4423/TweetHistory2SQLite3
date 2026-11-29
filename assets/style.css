@@ -5,73 +5,133 @@
 }
 
 body {
-  font-family:"メイリオ",Meiryo,"ヒラギノ角ゴ Pro W3",Hiragino Kaku Gothic Pro,"ＭＳ Ｐゴシック",sans-serif;
   background: url('./dust_scratches.png');
-  padding-top: 70px;
+  font-family:
+    'Segoe UI',
+    Meiryo,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+
+  &:has(dialog[open]) {
+    overflow: hidden;
+  }
 }
 
-nav {
-  border: 1px solid transparent;
-  border-color: #e7e7e7;
+main {
+  padding-top: calc(var(--bs-gutter-x) * 0.5);
 }
 
-.searchLink > a {
-  color: #007bff !important;
+.count {
+  display: flex;
+  gap: 0.2rem;
+  margin: 0;
+}
+
+.tooltip {
+  position: absolute;
+  left: 50%;
+  margin-top: 6px;
+  opacity: 0;
+  visibility: hidden;
+  transition: 0.3s ease-in;
+
+  .navbar-text:hover & {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+.tooltip-arrow {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.tweet-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.tweet-list > .tweet-item {
+  padding: 0.4rem;
+  border-bottom: var(--bs-border-width) var(--bs-border-style)
+    var(--bs-border-color);
   cursor: pointer;
+
+  &:nth-child(odd) {
+    background-color: #e9e9e9;
+  }
+  &:nth-child(even) {
+    background-color: #f9f9f9;
+  }
 }
 
-.container > .item:nth-child(even) {
-  background-color: #f9f9f9;
-}
-.container > .item:nth-child(odd) {
-  background-color: #e9e9e9;
+.link-list > a {
+  display: block;
+  padding: 0.8rem 0 0.8rem 1.2rem;
+  color: unset;
+  text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
-.tweetItem {
-  padding: 0.6em 0.4em;
+.tweet-list > .tweet-item,
+.link-list > a {
+  &:hover,
+  &:focus-visible {
+    background-color: #d6d6d6;
+  }
+  &:focus-visible {
+    outline: calc(var(--bs-border-width) * 2) var(--bs-border-style)
+      var(--bs-primary);
+    outline-offset: calc(var(--bs-border-width) * -2);
+  }
 }
-.tweetItem > p,
-.modal-content .tweet p {
+
+.tweet-text {
   margin: 0;
   white-space: pre-line;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
-
-.medias {
-  margin-top: 0.2em;
-  margin-bottom: 0.2em;
+.tweet-media {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
 }
-
-.tweetDate {
-  text-align: right;
-  font-size: 0.7em;
+.media-image {
+  min-width: 150px;
 }
-
-hr {
-  margin: 0;
-  border-top: 1px solid #bbb;
-}
-
-.linkbox {
-  position: relative;
-}
-.linkbox a {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height:100%;
+.media-video {
+  display: block;
   width: 100%;
+  max-width: 480px;
+  max-height: 60vh;
+  background: black;
+}
+.tweet-date {
+  display: flex;
+  justify-content: end;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.7rem;
 }
 
-.mouseOver:hover {
-  background-color: #d6d6d6;
-}
+.app-dialog {
+  width: min(92vw, 500px);
+  max-height: 90vh;
+  padding: 0;
+  border: 0;
+  border-radius: var(--bs-border-radius);
+  overflow-y: auto;
 
-.modal-content .tweet .via {
-  font-size: 0.7em;
-  margin-top: 0.2em;
-}
-.modal-content .tweetOption {
-  padding: 0.8em 0 0.8em 1.2em;
-  cursor: pointer;
+  &.search-dialog {
+    margin-top: 2rem;
+  }
+  &::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+  }
+  & > .inner {
+    outline: none;
+    padding: 0.8rem;
+  }
 }
